@@ -80,10 +80,18 @@ jobs:
           name: Release
           path: src/NativeImpl/LunaHook/builds/Release.zip
       # Only runs from main publish the LunaHook release; other branches just keep the artifact.
+      # Recreate the release each time so its tag points at the built commit and its
+      # date is the build date; updating it in place would only swap the asset.
+      - if: github.ref == 'refs/heads/main'
+        run: gh release delete LunaHook --cleanup-tag --yes -R ${{ github.repository }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: LunaHook
+          target_commitish: ${{ github.sha }}
           files: src/NativeImpl/LunaHook/builds/*
           fail_on_unmatched_files: true
         env:
