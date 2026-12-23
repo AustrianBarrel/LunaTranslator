@@ -49,7 +49,11 @@ from gui.gamemanager.dialog import (
 from gui.gamemanager.common import startgame
 from gui.dynalang import LAction
 from gui.buttonbar import buttonfunctions, IconLabelX, ButtonBar
-from gui.ocrtranslationoverlay import ocr_popup_is_visible
+from gui.ocrtranslationoverlay import (
+    ocr_popup_is_visible,
+    clear_overlays,
+    set_overlay_texts_hidden,
+)
 
 
 class TranslatorWindow(resizableframeless):
@@ -65,6 +69,7 @@ class TranslatorWindow(resizableframeless):
     clickRange_signal = pyqtSignal()
     showhide_signal = pyqtSignal()
     clear_signal_1 = pyqtSignal()
+    clear_text_signal = pyqtSignal()
     bindcropwindow_signal = pyqtSignal()
     fullsgame_signal = pyqtSignal(bool)
     quitf_signal = pyqtSignal()
@@ -238,6 +243,8 @@ class TranslatorWindow(resizableframeless):
             return
         self.lastrefreshtime = time.time()
         self.autohidestart = True
+        # 自动隐藏对叠加层生效：新内容到达时一并恢复
+        set_overlay_texts_hidden(False)
         if globalconfig.get("autodisappear_which", 0) == 0:
             flag = (globalconfig.get("showintab", False) and self.isMinimized()) or (
                 not globalconfig.get("showintab", False) and self.isHidden()
@@ -310,6 +317,8 @@ class TranslatorWindow(resizableframeless):
                         self.hide_()
                     elif globalconfig.get("autodisappear_which", 0) == 1:
                         self.translate_text.textbrowser.hide()
+                    # 自动隐藏对叠加层生效
+                    set_overlay_texts_hidden(True)
                     self.autohidestart = False
 
         t = QTimer(self)
@@ -801,13 +810,12 @@ class TranslatorWindow(resizableframeless):
 
     def checksettop(self):
         def __magpid():
+            # 顶层缩放窗口取 pid 即可：原查找的子窗口类
+            # Magpie_ScalingSwapChain 2025-04 已改名 Magpie_Renderer，
+            # 且全屏模式下没有子窗口（渲染窗口=顶层），原查找恒失败
             magwindow = windows.FindWindow(
                 "Window_Magpie_967EB565-6F73-4E94-AE53-00CC42592A22", None
             )
-            if magwindow:
-                magwindow = windows.FindWindowEx(
-                    magwindow, None, "Magpie_ScalingSwapChain", None
-                )
             if magwindow:
                 return windows.GetWindowThreadProcessId(magwindow)
 
@@ -874,8 +882,12 @@ class TranslatorWindow(resizableframeless):
         self.showhide_signal.connect(self.showhideocrrange)
 
         self.clear_signal_1.connect(
-            lambda: tryprint(gobject.base.textsource.clearrange)()
+            lambda: (
+                tryprint(gobject.base.textsource.clearrange)(),
+                clear_overlays(),
+            )
         )
+        self.clear_text_signal.connect(self.cleartextarea)
         self.bindcropwindow_signal.connect(
             functools.partial(NativeUtils.mouseselectwindow, self.bindcropwindowcallback)
         )
@@ -1497,6 +1509,12 @@ class TranslatorWindow(resizableframeless):
             int(h * r),
             windows.SWP_NOMOVE | windows.SWP_NOZORDER | windows.SWP_NOACTIVATE,
         )
+
+    def cleartextarea(self):
+        self.translate_text.clear(False)
+        gobject.base.currenttext = ""
+        if gobject.base.textsource:
+            tryprint(gobject.base.textsource.onclear)()
 
     def textAreaChanged(self, size: QSize):
         # size只有一个维度是准确的，应当根据显示方向来使用其中有效的部分

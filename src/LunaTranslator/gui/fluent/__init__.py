@@ -6,30 +6,16 @@ QueuedConnection 进入（不在组合框弹出的关闭序列中同步执行）
 """
 
 from qtsymbols import (
-    QApplication, QColor, QFont, QTimer, isqt5,
+    QApplication, QColor, QFont, QTimer,
     QEvent, QObject, QMenu, Qt, QWidget,
     QLineEdit, QPlainTextEdit, QTextEdit, QComboBox,
 )
 
-if isqt5:
-    from PyQt5.QtCore import QCoreApplication
 
 import ctypes
-import os
 from winreg import ConnectRegistry, OpenKey, QueryValueEx, HKEY_CURRENT_USER
 
 _applied_key = None
-_plugin_path_done = False
-
-
-def _ensure_plugin_path():
-    global _plugin_path_done
-    if _plugin_path_done:
-        return
-    _plugin_path_done = True
-    path = os.path.abspath("files/plugins")
-    if os.path.isdir(path):
-        QCoreApplication.addLibraryPath(path)
 
 
 def get_windows_accent_color():
@@ -70,7 +56,6 @@ def apply_fluent_style(dark):
     if _applied_key == key:
         return
 
-    _ensure_plugin_path()
     app.setProperty("_q_colorscheme", 1 if dark else 0)
     app.setStyle("FluentUI3")
 
@@ -127,7 +112,7 @@ def _install_menu_font_gate():
 
     class _Gate(QObject):
         def eventFilter(self, obj, ev):
-            if ev.type() == QEvent.Show and isinstance(obj, QMenu):
+            if ev.type() == QEvent.Type.Show and isinstance(obj, QMenu):
                 f = obj.font()
                 if f.pixelSize() != 13:
                     nf = QFont(f.family())
@@ -157,7 +142,7 @@ def _install_exec_menu_gate():
 
     class _Gate(QObject):
         def eventFilter(self, watched, ev):
-            if ev.type() != QEvent.ContextMenu:
+            if ev.type() != QEvent.Type.ContextMenu:
                 return False
             target = watched
             if not isinstance(target, QWidget):
@@ -178,8 +163,8 @@ def _install_exec_menu_gate():
                 menu = target.lineEdit().createStandardContextMenu()
             if menu is None:
                 return False
-            menu.setAttribute(Qt.WA_DeleteOnClose)
-            menu.exec_(ev.globalPos())
+            menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            menu.exec(ev.globalPos())
             return True
 
     _app = QApplication.instance()

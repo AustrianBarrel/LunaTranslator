@@ -1,5 +1,6 @@
 |  | ID       | Game                |
 | ---- | ---------- | ------------------- |
+|  | 010058701CFC4000 | MIX DUNK -KING OF BASKETBALL- |
 |  | 01005E5023A0A000 | Sullyland Nursery Rhyme |
 |  | 0100E81024F40000 | Le Mirage Mystique |
 |  | 010049A022BA0000 | BLACK WOLVES SAGA -Weiβ und Schwarz- |
@@ -141,6 +142,7 @@
 |  | 0100AA001415E000 | Final Fantasy VI |
 |  | 01006F000B056000 | Final Fantasy IX |
 |  | 0100068019996000 | Norn9 Var Commons |
+|  | 01007FF023A0E000 | 薄桜鬼異聞 ベレジンスキーの魔女 |
 |  | 0100EA601A0A0000 | 薄桜鬼 真改 万葉ノ抄 |
 |  | 0100997017690000 | 薄桜鬼 真改 天雲ノ抄 |
 |  | 0100C49010598000 | 薄桜鬼 真改 銀星ノ抄 |

@@ -10,6 +10,12 @@ from myutils.utils import (
     selectdebugfile,
     checkmd5reloadmodule,
 )
+from myutils.gamepad import (
+    is_gamepad_keystring,
+    parse_gamepad_keystring,
+    register_gamepad_hotkey,
+    unregister_gamepad_hotkey,
+)
 from gui.specialwidget import KeyPressDetector
 from gui.usefulwidget import (
     D_getsimpleswitch,
@@ -192,7 +198,8 @@ def safesaveall():
 def registrhotkeys(self):
     self.referlabels = {}
     self.referlabels_data = {}
-    self.registok = {}
+    # 键盘: NativeUtils 的 uid；手柄: ("gamepad", uid)
+    self.registok: "dict[str, int | tuple[str, int]]" = {}
     self.bindfunctions = {
         "croprecord": lambda: gobject.base.searchwordW.ankiwindow.recordvediohotkeycallback(True),
         "recordwindow": lambda: gobject.base.searchwordW.ankiwindow.recordvediohotkeycallback(False),
@@ -225,6 +232,7 @@ def registrhotkeys(self):
         "_13": lambda: gobject.base.translation_ui.clickRange_signal.emit(),
         "_14": gobject.base.translation_ui.showhide_signal.emit,
         "_14_1": gobject.base.translation_ui.clear_signal_1.emit,
+        "cleartext": gobject.base.translation_ui.clear_text_signal.emit,
         "_15": gobject.base.translation_ui.bindcropwindow_signal.emit,
         "_16": gobject.base.translation_ui.showhideuisignal.emit,
         "_17": gobject.base.translation_ui.quitf_signal.emit,
@@ -294,6 +302,7 @@ hotkeys = [
             "_17",
             "53",
             "45",
+            "cleartext",
             "50",
             "giveupfocus",
         ],
@@ -527,7 +536,11 @@ def regist_or_not_key(self, name, _=None):
     maybesetreferlabels(self, name, "")
 
     if name in self.registok:
-        NativeUtils.UnRegisterHotKey(self.registok[name])
+        old = self.registok.pop(name)
+        if isinstance(old, tuple) and old[0] == "gamepad":
+            unregister_gamepad_hotkey(old[1])
+        else:
+            NativeUtils.UnRegisterHotKey(old)
     __: dict = globalconfig["quick_setting"]["all"].get(name)
     if not __:
         return
@@ -543,6 +556,25 @@ def regist_or_not_key(self, name, _=None):
             and not gobject.tempconfig.get("disableothers", False)
         )
     ):
+        return
+
+    if is_gamepad_keystring(keystring):
+        try:
+            mask = parse_gamepad_keystring(keystring)
+        except ValueError as e:
+            maybesetreferlabels(self, name, ("不支持的键位_") + str(e))
+            return
+        # 轮询线程触发；与键盘热键(WM_HOTKEY)一致，推回主线程执行并 print_exc
+        uid = register_gamepad_hotkey(
+            mask,
+            functools.partial(
+                gobject.base.safeinvokefunction.emit, self.bindfunctions[name]
+            ),
+        )
+        if not uid:
+            maybesetreferlabels(self, name, ("快捷键冲突"))
+        else:
+            self.registok[name] = ("gamepad", uid)
         return
 
     try:

@@ -468,8 +468,7 @@ class TextBrowser(QWidget, dataget):
         menu.addAction(useweb)
         action = menu.exec(QCursor.pos())
         if action == search:
-            self.parent().clear(False)
-            gobject.base.currenttext = ""
+            gobject.base.translation_ui.cleartextarea()
         elif extras.get(action):
             extras[action]()
         elif action == setting:
@@ -787,6 +786,10 @@ class TextBrowser(QWidget, dataget):
         self.showatcenterflag = center
         self.parent().refreshcontent()
 
+    def showatright(self, right):
+        # 对齐在 _getqalignment 里实时读配置，这里只需重绘
+        self.parent().refreshcontent()
+
     def showtextareabackground(self, show):
         self.drawtextarealabel.setVisible(show)
 
@@ -1030,7 +1033,13 @@ class TextBrowser(QWidget, dataget):
         self.cleared = False
 
     def _getqalignment(self, atcenter):
-        return Qt.AlignmentFlag.AlignCenter if atcenter else Qt.AlignmentFlag.AlignLeft
+        if atcenter:
+            return Qt.AlignmentFlag.AlignCenter
+        return (
+            Qt.AlignmentFlag.AlignRight
+            if globalconfig.get("showatright", False)
+            else Qt.AlignmentFlag.AlignLeft
+        )
 
     def _textbrowser_append(
         self, texttype: TextType, text: str, tag: list, color: ColorControl, klass: str

@@ -233,8 +233,16 @@ namespace
     }
     void SLPM66543(TextBuffer *buffer, HookParam *hp)
     {
-        StringFilter(buffer, TEXTANDLEN("fc"));
-        StringFilter(buffer, TEXTANDLEN("\\c(say)"));
+        auto s = buffer->strA();
+        strReplace(s, "\\n\n");
+        auto __ = strSplit(s, "\n");
+        s = __[0];
+        strReplace(s, "\\b");
+        s = re::sub(s, R"(\\c\(.*?\))");
+        s = re::sub(s, R"(\\v\(.*?\))");
+        if (all_ascii(s.substr(0, 4)))
+            return buffer->clear();
+        buffer->from(s);
     }
     void SLPS25483(TextBuffer *buffer, HookParam *hp)
     {
@@ -2571,8 +2579,11 @@ namespace
         SLPM65368M(s.c_str());
         buffer->clear();
     }
-    static std::string SLPS25796Decode(const uint8_t *p, int maxlen)
+    static std::string Hfu2Decode(const uint8_t *p, int maxlen, uint32_t table, int limit)
     {
+        // loverevo / kazoku3D (D3P h3d 系, 俺の下でAGAKE・家族計画) 共用的文本编码: 自定义 2 字节码 (lead 0xA0-0xDF, trail 0x40-0x7B)
+        // → idx=(lead-0xA0)*60+(trail-0x40) → 游戏自己的字形表 (u16 大端 SJIS 码, 0x3030 结束) 得 SJIS; 也兼容明文 SJIS;
+        // '^' = 换行; 其余 ASCII 控制码不渲染。渲染器每个文本框每帧都会带整句进来, 用 lru 去重
         std::string s;
         for (int i = 0; i < maxlen;)
         {
@@ -2592,15 +2603,15 @@ namespace
             }
             uint8_t t = (i + 1 < maxlen) ? p[i + 1] : 0;
             int idx = (b - 0xa0) * 60 + (t - 0x40);
-            if (b >= 0xa0 && b <= 0xdf && t >= 0x40 && t <= 0x7b && idx < 0xa68)
+            if (b >= 0xa0 && b <= 0xdf && t >= 0x40 && t <= 0x7b && idx < limit)
             {
-                auto tab = (const uint8_t *)emu_addr(0x1CFF78 + idx * 2);
+                auto tab = (const uint8_t *)emu_addr(table + idx * 2);
                 s += (char)tab[0]; // big-endian u16 SJIS code
                 s += (char)tab[1];
                 i += 2;
             }
             else if ((b >= 0x81 && b <= 0x9f) || (b >= 0xe0 && b <= 0xef))
-            { // plain Shift-JIS (first-pass strings / rodata system messages)
+            { // plain Shift-JIS (rodata system messages / speaker names)
                 s += (char)b;
                 if (i + 1 < maxlen)
                     s += (char)p[i + 1];
@@ -2611,10 +2622,10 @@ namespace
         }
         return s;
     }
-    void SLPS25796A(TextBuffer *buffer, HookParam *)
+    static void Hfu2Filter(TextBuffer *buffer, uint32_t table, int limit)
     {
         auto raw = buffer->strA();
-        auto s = SLPS25796Decode((const uint8_t *)raw.c_str(), raw.size());
+        auto s = Hfu2Decode((const uint8_t *)raw.c_str(), raw.size(), table, limit);
         if (s.empty())
             return buffer->clear();
         static lru_cache<std::string> cache(8);
@@ -2622,6 +2633,14 @@ namespace
             return buffer->clear();
         s = re::sub(s, R"((\x81\x40)*\n(\x81\x40)*)");
         buffer->from(s);
+    }
+    void SLPS25796A(TextBuffer *buffer, HookParam *)
+    {
+        Hfu2Filter(buffer, 0x1CFF78, 0xa68);
+    }
+    void SLPM65889A(TextBuffer *buffer, HookParam *)
+    {
+        Hfu2Filter(buffer, 0x2B36A8, 0xd52);
     }
     static std::wstring SLPM65886ReadFF(const uint8_t *ptr)
     {
@@ -2758,6 +2777,8 @@ struct emfuncinfoX
     emfuncinfo info;
 };
 static const emfuncinfoX emfunctionhooks_1[] = {
+    // 家族計画～心の絆～
+    {0x11bac0, {FULL_STRING, PCSX2_REG_OFFSET(a0), 0, 0, SLPM65889A, "SLPM-65889"}},
     // ナデプロ！！ ～キサマも声優やってみろ！～
     {0x1897B8, {FULL_STRING, PCSX2_REG_OFFSET(a1), 0, 0, SLPM55223, "SLPM-55223"}},
     // 召しませ浪漫茶房
@@ -3070,7 +3091,7 @@ static const emfuncinfoX emfunctionhooks_1[] = {
     // きまぐれストロベリーカフェ
     {0x2151f0, {DIRECT_READ, 0, 0, SLPM66344<0x2151f0, 0x215215, 0x21523a>, 0, "SLPM-65381"}},
     // Yo-Jin-Bo ～運命のフロイデ～
-    {0x20ee28, {0, PCSX2_REG_OFFSET(t4), 0, 0, SLPM66543, "SLPM-66543"}},
+    {0x20EE00, {FULL_STRING, PCSX2_REG_OFFSET(t4), 0, 0, SLPM66543, "SLPM-66543"}},
     // 永遠のアセリア −この大地の果てで−
     {0x141A80, {0, PCSX2_REG_OFFSET(t7), 0, 0, SLPS25468, "SLPS-25468"}},
     // IZUMO コンプリート

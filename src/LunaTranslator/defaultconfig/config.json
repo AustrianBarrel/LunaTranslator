@@ -279,7 +279,7 @@
         "DeckNameS": [
             "lunadeck"
         ],
-        "tags": []
+        "tags_2": {}
     },
     "global_namemap2": [],
     "toolbutton": {
@@ -783,6 +783,9 @@
             },
             "recordwindow": {
                 "name": "窗口录制"
+            },
+            "cleartext": {
+                "name": "清空"
             }
         }
     },
@@ -1465,18 +1468,6 @@
             "color": "#ff0000",
             "name": "谷歌"
         },
-        "ModernMt": {
-            "use": false,
-            "color": "#ff0000",
-            "useproxy": false,
-            "name": "ModernMt"
-        },
-        "qqTranSmart": {
-            "use": false,
-            "color": "#ff0000",
-            "useproxy": false,
-            "name": "qqTranSmart"
-        },
         "googleapi": {
             "type": "api",
             "use": false,
@@ -1596,12 +1587,6 @@
             "useproxy": false,
             "color": "blue",
             "name": "yandex"
-        },
-        "qqimt": {
-            "use": false,
-            "useproxy": false,
-            "color": "blue",
-            "name": "qqimt"
         },
         "xiaoniu": {
             "type": "api",

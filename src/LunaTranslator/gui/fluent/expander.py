@@ -3,6 +3,7 @@
 chevron 按钮随展开进度旋转 180°。"""
 
 from gui.fluent.icons import ICON_CHEVRON_DOWN_MED
+from gui.dynalang import LLabel
 
 from qtsymbols import (
     QEvent,
@@ -55,7 +56,7 @@ def _exp_is_dark_palette(palette):
         color_scheme = app.property("_q_colorscheme")
         if color_scheme is not None:
             return int(color_scheme) == 1
-    return palette.color(QPalette.Window).lightness() < 128
+    return palette.color(QPalette.ColorRole.Window).lightness() < 128
 
 
 def _exp_card_background(palette):
@@ -67,9 +68,9 @@ def _exp_card_background(palette):
         mode = app.property("_q_widget_mode")
         wallpaper_mode = mode is not None and int(mode) >= 1
 
-    base = QColor(palette.color(QPalette.Base))
+    base = QColor(palette.color(QPalette.ColorRole.Base))
     if base.alpha() == 0:
-        base = QColor(palette.color(QPalette.Window))
+        base = QColor(palette.color(QPalette.ColorRole.Window))
     if base.alpha() == 0:
         base = QColor(0x1E, 0x1E, 0x1E) if dark else QColor(0xFF, 0xFF, 0xFF)
 
@@ -136,7 +137,7 @@ class _ExpanderContentPanel(QWidget):
         self._expander = expander
         self._outer_edge = False
         self.setMinimumHeight(_EXP_HEADER_MIN_HEIGHT)
-        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(
             _EXP_CONTENT_PADDING, _EXP_CONTENT_V_PADDING,
@@ -155,7 +156,7 @@ class _ExpanderContentPanel(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         # 本移植仅支持向下展开（Down）：上边开放，下边在最外层面板时保留圆角
@@ -181,7 +182,7 @@ class _ExpanderContentPanel(QWidget):
         else:
             border_path.lineTo(bounds.right(), bounds.bottom())
         border_path.lineTo(bounds.right(), bounds.top())
-        painter.setBrush(Qt.NoBrush)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(_exp_card_border(self.palette()), 1.0))
         painter.drawPath(border_path)
 
@@ -190,7 +191,7 @@ class _ExpanderContentStack(QWidget):
     def __init__(self, expander):
         super().__init__(expander)
         self.setMinimumWidth(_EXPANDER_MIN_WIDTH)
-        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
 
 class _ExpanderContentViewport(QWidget):
@@ -202,7 +203,7 @@ class _ExpanderContentViewport(QWidget):
         self._clip_viewport = QWidget(self)
         self._panel = panel
         self.setMinimumWidth(_EXPANDER_MIN_WIDTH)
-        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         panel.setParent(self._clip_viewport)
         panel.installEventFilter(self)
         self._clip_viewport.show()
@@ -234,8 +235,8 @@ class _ExpanderContentViewport(QWidget):
         self._update_panel_geometry()
 
     def eventFilter(self, watched, event):
-        if (watched is self._panel and event.type() == QEvent.LayoutRequest
-                and self._expander._expansion_animation.state() != QVariantAnimation.Running):
+        if (watched is self._panel and event.type() == QEvent.Type.LayoutRequest
+                and self._expander._expansion_animation.state() != QVariantAnimation.State.Running):
             self.prepareAnimation()
         return super().eventFilter(watched, event)
 
@@ -285,11 +286,11 @@ class _ExpanderHeaderButton(QAbstractButton):
         self._progress = 0.0
         self._header_widget = None
         self.setCheckable(True)
-        self.setFocusPolicy(Qt.StrongFocus)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMinimumSize(_EXPANDER_MIN_WIDTH, _EXP_HEADER_MIN_HEIGHT)
         # Header 只采用自身内容高度，不参与 Content 的展开/收起动画
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setAttribute(Qt.WA_Hover, True)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
 
         self._layout = QHBoxLayout(self)
         self._layout.setSpacing(0)
@@ -302,7 +303,7 @@ class _ExpanderHeaderButton(QAbstractButton):
         labelfont.setPixelSize(15)
         self._label.setFont(labelfont)
         self._label.setWordWrap(True)
-        self._label.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._layout.addWidget(self._label, 1)
 
     def setHeader(self, text):
@@ -346,36 +347,36 @@ class _ExpanderHeaderButton(QAbstractButton):
 
     def event(self, event):
         result = super().event(event)
-        if event.type() in (QEvent.Enter, QEvent.Leave, QEvent.HoverEnter, QEvent.HoverLeave,
-                            QEvent.EnabledChange, QEvent.LayoutDirectionChange):
-            if event.type() == QEvent.LayoutDirectionChange:
+        if event.type() in (QEvent.Type.Enter, QEvent.Type.Leave, QEvent.Type.HoverEnter, QEvent.Type.HoverLeave,
+                            QEvent.Type.EnabledChange, QEvent.Type.LayoutDirectionChange):
+            if event.type() == QEvent.Type.LayoutDirectionChange:
                 self._update_layout_margins()
             self.update()
         return result
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         connected = self._expander.isExpanded() and self._expander.hasContentWidgets()
         # 向下展开：顶部圆角；底部在未连接内容时保留圆角
         bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         header_path = _exp_rounded_panel_path(bounds, True, True, not connected, not connected)
         painter.fillPath(header_path, _exp_card_background(self.palette()))
-        painter.setBrush(Qt.NoBrush)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(QPen(_exp_card_border(self.palette()), 1.0))
         painter.drawPath(header_path)
 
         # chevron 按钮区（悬停/按下时 subtle 高亮）与折叠箭头——仅可折叠时
         # 绘制；无内容时折叠卡退化为普通卡（setFoldable(False)）
         if self._expander._foldable:
-            rtl = self.layoutDirection() == Qt.RightToLeft
+            rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
             chevron_x = (_EXP_CHEVRON_TRAILING_MARGIN if rtl
                          else self.width() - _EXP_CHEVRON_TRAILING_MARGIN - _EXP_CHEVRON_BUTTON_SIZE)
             chevron_rect = QRectF(chevron_x, (self.height() - _EXP_CHEVRON_BUTTON_SIZE) * 0.5,
                                   _EXP_CHEVRON_BUTTON_SIZE, _EXP_CHEVRON_BUTTON_SIZE)
             if self.isEnabled() and (self.underMouse() or self.isDown()):
-                painter.setPen(Qt.NoPen)
+                painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(_exp_chevron_button_background(self.palette(), self.isDown()))
                 painter.drawRoundedRect(chevron_rect, _EXP_CORNER_RADIUS, _EXP_CORNER_RADIUS)
 
@@ -385,26 +386,26 @@ class _ExpanderHeaderButton(QAbstractButton):
             painter.translate(chevron_rect.center())
             painter.rotate(angle)
             painter.setPen(self.palette().color(
-                QPalette.Active if self.isEnabled() else QPalette.Disabled, QPalette.Text))
+                QPalette.ColorGroup.Active if self.isEnabled() else QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text))
             icon_font = QFont("Segoe Fluent Icons")
             icon_font.setPixelSize(15)
             painter.setFont(icon_font)
             glyph_rect = QRectF(-_EXP_CHEVRON_BUTTON_SIZE * 0.5, -_EXP_CHEVRON_BUTTON_SIZE * 0.5,
                                 _EXP_CHEVRON_BUTTON_SIZE, _EXP_CHEVRON_BUTTON_SIZE)
-            painter.drawText(glyph_rect, Qt.AlignCenter, ICON_CHEVRON_DOWN_MED)
+            painter.drawText(glyph_rect, Qt.AlignmentFlag.AlignCenter, ICON_CHEVRON_DOWN_MED)
             painter.restore()
 
         if self.hasFocus():
             option = QStyleOptionFocusRect()
             option.initFrom(self)
             option.rect = self.rect().adjusted(3, 3, -3, -3)
-            option.backgroundColor = self.palette().color(QPalette.Window)
-            self.style().drawPrimitive(QStyle.PE_FrameFocusRect, option, painter, self)
+            option.backgroundColor = self.palette().color(QPalette.ColorRole.Window)
+            self.style().drawPrimitive(QStyle.PrimitiveElement.PE_FrameFocusRect, option, painter, self)
 
     def _update_layout_margins(self):
         chevron_side = (_EXP_CHEVRON_CONTENT_SPACING + _EXP_CHEVRON_BUTTON_SIZE
                         + _EXP_CHEVRON_TRAILING_MARGIN)
-        if self.layoutDirection() == Qt.RightToLeft:
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
             self._layout.setContentsMargins(chevron_side, 0, _EXP_HEADER_CONTENT_PADDING, 0)
         else:
             self._layout.setContentsMargins(_EXP_HEADER_CONTENT_PADDING, 0, chevron_side, 0)
@@ -447,7 +448,7 @@ class ExExpander(QWidget):
         self._expansion_animation = QVariantAnimation(self)
 
         self.setMinimumWidth(_EXPANDER_MIN_WIDTH)
-        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
         self._content_layout.setContentsMargins(0, 0, 0, 0)
         self._content_layout.setSpacing(0)
@@ -489,7 +490,7 @@ class ExExpander(QWidget):
 
     def setAnimationEnabled(self, enabled):
         self._animation_enabled = enabled
-        if not enabled and self._expansion_animation.state() == QVariantAnimation.Running:
+        if not enabled and self._expansion_animation.state() == QVariantAnimation.State.Running:
             self._expansion_animation.stop()
             self._finish_transition()
 
@@ -630,7 +631,7 @@ class ExExpander(QWidget):
             if self._expansion_progress < 1.0:
                 self._expansion_animation.setDuration(
                     max(1, round(duration * (1.0 - self._expansion_progress))))
-                self._expansion_animation.setEasingCurve(QEasingCurve.OutCubic)
+                self._expansion_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
                 self._expansion_animation.setStartValue(self._expansion_progress)
                 self._expansion_animation.setEndValue(1.0)
                 self._expansion_animation.start()
@@ -641,7 +642,7 @@ class ExExpander(QWidget):
         if self._expansion_progress > 0.0:
             self._expansion_animation.setDuration(
                 max(1, round(self._animation_duration * self._expansion_progress)))
-            self._expansion_animation.setEasingCurve(QEasingCurve.OutCubic)
+            self._expansion_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
             self._expansion_animation.setStartValue(self._expansion_progress)
             self._expansion_animation.setEndValue(0.0)
             self._expansion_animation.start()
@@ -652,7 +653,7 @@ class ExExpander(QWidget):
         self.setExpanded(not self._expanded)
 
     def isAnimationRunning(self):
-        return self._expansion_animation.state() == QVariantAnimation.Running
+        return self._expansion_animation.state() == QVariantAnimation.State.Running
 
     # ---- 尺寸 ----
     def sizeHint(self):
@@ -663,8 +664,8 @@ class ExExpander(QWidget):
 
     def changeEvent(self, event):
         super().changeEvent(event)
-        if event.type() in (QEvent.PaletteChange, QEvent.ApplicationPaletteChange,
-                            QEvent.StyleChange, QEvent.LayoutDirectionChange, QEvent.EnabledChange):
+        if event.type() in (QEvent.Type.PaletteChange, QEvent.Type.ApplicationPaletteChange,
+                            QEvent.Type.StyleChange, QEvent.Type.LayoutDirectionChange, QEvent.Type.EnabledChange):
             self._header_button.update()
             for panel in self._content_panels:
                 panel.update()
@@ -699,7 +700,7 @@ class ExExpander(QWidget):
         self._content_layout.activate()
         self._content_container.prepareAnimation()
         self._content_container.setViewportProgress(self._expansion_progress)
-        visible = ((self._expanded or self._expansion_animation.state() == QVariantAnimation.Running)
+        visible = ((self._expanded or self._expansion_animation.state() == QVariantAnimation.State.Running)
                    and self.hasContentWidgets())
         self._content_stack.setVisible(visible)
         self._content_container.setVisible(visible)
@@ -723,3 +724,73 @@ class ExExpander(QWidget):
         if not self._expanded:
             self.collapsed.emit()
         self.expansionFinished.emit(self._expanded)
+
+
+def _exp_resolved(x):
+    """归一为控件列表：None→[]；callable→调用（结果可为单控件或列表，
+    递归展开）；list/tuple→逐项归一；单控件→[x]。"""
+    if x is None:
+        return []
+    if callable(x):
+        return _exp_resolved(x())
+    if isinstance(x, (list, tuple)):
+        out = []
+        for w in x:
+            out.extend(_exp_resolved(w))
+        return out
+    return [x]
+
+
+def makeexpanderheader(title, leading=(), trailing=()):
+    """折叠卡标准头部（全项目共用一份配方）：
+    标题（15px）+ leading 挂件 + 伸缩 + trailing 控件。
+    leading/trailing 的 callable 会调用（可返回控件或控件列表）、
+    None 跳过、单控件可直传。
+    返回 header QWidget（用于对已存在的 ExExpander 重设头部）。"""
+    header = QWidget()
+    hlay = QHBoxLayout(header)
+    hlay.setContentsMargins(0, 12, 0, 12)
+    hlay.setSpacing(8)
+    titlelabel = LLabel(title)
+    titlefont = titlelabel.font()
+    titlefont.setPixelSize(15)
+    titlelabel.setFont(titlefont)
+    hlay.addWidget(titlelabel)
+    for w in _exp_resolved(leading):
+        hlay.addWidget(w)
+    hlay.addStretch(1)
+    for w in _exp_resolved(trailing):
+        hlay.addWidget(w)
+    return header
+
+
+def makeexpander(
+    title,
+    leading=(),
+    trailing=(),
+    content=(),
+    pad=False,
+    expandedchanged=None,
+    objectname=None,
+):
+    """折叠卡统一工厂（头部配方见 makeexpanderheader）：
+    - title：折叠条标题
+    - leading：标题后、伸缩前的挂件（doclink 等）
+    - trailing：右端控件（开关/下拉等，位于折叠按钮左侧）
+    - content：子项（单控件或列表，逐个 addContentWidget 成独立面板；
+      None 不加）
+    - pad：内容右侧让出折叠按钮区（与折叠条上的控件对齐）
+    - expandedchanged：展开/收起回调
+    - objectname：objectName（特殊 QSS 定位用）
+
+    返回 ExExpander 本体，可继续 setContentPanelVisible /
+    clearContentWidgets / addContentWidget 等后续操作。"""
+    exp = ExExpander(content_pad=pad)
+    if objectname is not None:
+        exp.setObjectName(objectname)
+    exp.setHeaderWidget(makeexpanderheader(title, leading, trailing))
+    for w in _exp_resolved(content):
+        exp.addContentWidget(w)
+    if expandedchanged is not None:
+        exp.expandedChanged.connect(expandedchanged)
+    return exp

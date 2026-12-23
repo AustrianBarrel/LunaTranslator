@@ -1,5 +1,6 @@
 |  | ID       | Game                |
 | ---- | ---------- | ------------------- |
+|  | SLPM-65889 | 家族計画～心の絆～ |
 |  | SLPM-55223 | ナデプロ！！ ～キサマも声優やってみろ！～ |
 |  | SLPM-65737 | 召しませ浪漫茶房 |
 |  | SLPM-66028 | うるるんクエスト恋遊記 |
@@ -276,6 +277,7 @@
 |  | SLPM-66791 | Memories Off #5 encore |
 |  | SLPM-66988 | Memories Off 6 ～T-Wave～ |
 |  | SLPM-55197 | Memories Off 6 Next Relation |
+|  | SLPM-66928 | Your Memories Off ～Girls Style～ |
 |  | SLPS-25278 | メモオフみっくす |
 |  | SLPM-55184 | メルティブラッド アクトレスアゲイン |
 |  | SLPM-55154 | つよきす2学期 ～Swift Love～ |

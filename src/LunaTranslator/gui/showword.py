@@ -4,7 +4,7 @@ from gui.fluent.tabwidget import (
     FluentPaneTabWidget,
     apply_pivot_bar_style,
 )
-from gui.fluent.expander import ExExpander
+from gui.fluent.expander import makeexpander
 import json, re
 import time
 import functools
@@ -157,6 +157,57 @@ def sc_callback(cb, p: QPixmap):
     fname = gobject.gettempdir("{}.{}".format(uuid.uuid4(), getimageformat()))
     p.save(fname)
     cb(fname)
+
+
+def migrate_anki_tags():
+    """版本迁移：旧 tags(list) → tags_2{牌组名: tags列表}——所有牌组
+    各复制一份旧 tags，旧键 pop 掉。"""
+    cfg = globalconfig["ankiconnect"]
+    old = cfg.get("tags", None)
+    if isinstance(old, list):
+        cfg.pop("tags")
+        cfg["tags_2"] = {deck: list(old) for deck in cfg["DeckNameS"]}
+
+
+def _anki_deckat(i):
+    decks = globalconfig["ankiconnect"]["DeckNameS"]
+    if decks and 0 <= i < len(decks):
+        return decks[i]
+    return "lunadeck"
+
+
+class decktagsline(listediterline):
+    """标签行（按牌组区分）：显示/编辑当前牌组的 tags_2[牌组]；
+    切换牌组 combo 跟随切换（reflist 重新指向该牌组的列表，弹窗闭包
+    在点击时才取当前值，天然跟随）；编辑弹窗标题带上牌组名。"""
+
+    def __init__(self, combox: QComboBox):
+        migrate_anki_tags()
+        self._tags2 = globalconfig["ankiconnect"].setdefault("tags_2", {})
+        self._combox = combox
+        super().__init__(
+            "标签",
+            self._tags2.setdefault(
+                _anki_deckat(globalconfig["ankiconnect"].get("DeckName_i", 0)), []
+            ),
+        )
+        # 点击改走本类（牌组名进标题、reflist 取点击时刻的当前牌组）
+        self.edit.clicked.disconnect()
+        self.edit.clicked.connect(self._opendialog)
+        self._combox.currentIndexChanged.connect(self._ondeck)
+
+    def _ondeck(self, idx):
+        self.reflist = self._tags2.setdefault(_anki_deckat(idx), [])
+        self.setText("|".join((str(_) for _ in self.reflist)))
+
+    def _opendialog(self):
+        deck = _anki_deckat(self._combox.currentIndex())
+        listediter(
+            self.edit,
+            "标签_-_[[{}]]".format(deck),
+            self.reflist,
+            closecallback=self.callback,
+        )
 
 
 class AnkiWindow(QWidget):
@@ -460,20 +511,6 @@ class AnkiWindow(QWidget):
     def creatsetdtab(self, baselay: QVBoxLayout):
         """Fluent 设置页：每项一张单行卡片；自动录音/音频编码为折叠卡。"""
 
-        def _foldheader(title):
-            """折叠卡头部：标题在左，控件由调用方追加在右。"""
-            header = QWidget()
-            hlay = QHBoxLayout(header)
-            hlay.setContentsMargins(0, 12, 0, 12)
-            hlay.setSpacing(8)
-            titlelabel = LLabel(title)
-            titlefont = titlelabel.font()
-            titlefont.setPixelSize(15)
-            titlelabel.setFont(titlefont)
-            hlay.addWidget(titlelabel)
-            hlay.addStretch(1)
-            return header, hlay
-
         def _widen(w):
             """行内 combobox/spinbox/lineedit 统一宽度（170）对齐（switch 除外）。"""
             for c in w.findChildren(QComboBox):
@@ -489,23 +526,13 @@ class AnkiWindow(QWidget):
             return _widen(makecardrow(label, *controls))
 
         # ---- 自动录音：折叠卡（子项 = 原弹窗里的三项 VAD 设置） ----
-        luyinexp = ExExpander(content_pad=True)
-        luyinheader, luyinhlay = _foldheader("自动录音")
-        luyinhlay.addWidget(
-            getsimpleswitch(
-                globalconfig["ankiconnect"],
-                "autorecord",
-                callback=self.refsearchw.safeloadrecorder,
-                default=False,
-            )
-        )
-        luyinexp.setHeaderWidget(luyinheader)
+        luyinrows = []
         for _label, _key, _maxv, _default in (
             ("Detection threshold", "vad_threshold", 1, 0.5),
             ("Minimum silence duration in seconds", "vad_min_silence_duration", 2, 0.5),
             ("Minimum speech duration in seconds", "vad_min_speech_duration", 2, 0.25),
         ):
-            luyinexp.addContentWidget(
+            luyinrows.append(
                 getboxwidget(
                     [
                         _label,
@@ -523,6 +550,17 @@ class AnkiWindow(QWidget):
                     ]
                 )
             )
+        luyinexp = makeexpander(
+            "自动录音",
+            trailing=getsimpleswitch(
+                globalconfig["ankiconnect"],
+                "autorecord",
+                callback=self.refsearchw.safeloadrecorder,
+                default=False,
+            ),
+            content=luyinrows,
+            pad=True,
+        )
 
         # ---- 音频编码：折叠卡（子项随编码在 MP3/OPUS bitrate 间切换） ----
         stack = QStackedWidget()
@@ -554,20 +592,19 @@ class AnkiWindow(QWidget):
         def __audio(xx):
             stack.setCurrentIndex(["mp3", "opus"].index(xx))
 
-        audioexp = ExExpander(content_pad=True)
-        audioheader, audiohlay = _foldheader("音频编码")
-        audiohlay.addWidget(
-            getsimplecombobox(
+        audioexp = makeexpander(
+            "音频编码",
+            trailing=getsimplecombobox(
                 ["mp3", "opus(ogg)"],
                 globalconfig,
                 "audioformat",
                 internal=["mp3", "opus"],
                 callback=__audio,
                 default="mp3",
-            )
+            ),
+            content=stack,
+            pad=True,
         )
-        audioexp.setHeaderWidget(audioheader)
-        audioexp.addContentWidget(stack)
         __audio(globalconfig.get("audioformat", "mp3"))
 
         items = [
@@ -930,9 +967,7 @@ class AnkiWindow(QWidget):
                             getboxlayout(
                                 [
                                     LLabel("标签"),
-                                    listediterline(
-                                        "标签", globalconfig["ankiconnect"]["tags"]
-                                    ),
+                                    decktagsline(combox),
                                 ]
                             ),
                         ],
@@ -1119,7 +1154,10 @@ class AnkiWindow(QWidget):
         except:
             DeckName = "lunadeck"
         model_htmlfront, model_htmlback, model_css = self.tryloadankitemplates()
-        tags = globalconfig["ankiconnect"]["tags"]
+        migrate_anki_tags()
+        tags = globalconfig["ankiconnect"].setdefault("tags_2", {}).setdefault(
+            DeckName, []
+        )
         anki.Deck.create(DeckName)
         fields = static_data["model_fileds"]
         if globalconfig.get("usecustomankigen", False):
